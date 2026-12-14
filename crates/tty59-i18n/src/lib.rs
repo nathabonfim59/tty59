@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 mod en;
 mod ja;
@@ -53,10 +53,10 @@ pub fn default_language_code() -> &'static str {
 }
 
 static CURRENT: AtomicU8 = AtomicU8::new(0);
+static HAS_THREAD_OVERRIDE: AtomicBool = AtomicBool::new(false);
 
-#[cfg(test)]
 thread_local! {
-    static TEST_LOCALE: std::cell::Cell<Option<u8>> = const { std::cell::Cell::new(None) };
+    static THREAD_LOCALE: std::cell::Cell<Option<u8>> = const { std::cell::Cell::new(None) };
 }
 
 /// Defines the key enum and, with it, the list of every key that exists.
@@ -70,7 +70,7 @@ macro_rules! l10n_keys {
         pub enum L10nKey { $($key),* }
 
         impl L10nKey {
-            pub(crate) const ALL: &'static [L10nKey] = &[$(L10nKey::$key),*];
+            pub const ALL: &'static [L10nKey] = &[$(L10nKey::$key),*];
         }
     };
 }
@@ -2097,15 +2097,30 @@ const SCM_KEYS_AWAITING_A_CALLER: &[L10nKey] = &[
     L10nKey::ScmStashAndSwitch,
 ];
 
-pub fn set_locale(gui_language: &str) {
-    let index = SUPPORTED_LANGUAGES
+fn locale_index(gui_language: &str) -> u8 {
+    SUPPORTED_LANGUAGES
         .iter()
         .position(|lang| lang.code == gui_language)
-        .unwrap_or(0) as u8;
+        .unwrap_or(0) as u8
+}
+
+pub fn set_locale(gui_language: &str) {
+    let index = locale_index(gui_language);
     #[cfg(test)]
-    TEST_LOCALE.with(|slot| slot.set(Some(index)));
+    set_thread_locale_index(index);
     #[cfg(not(test))]
     CURRENT.store(index, Ordering::Relaxed);
+}
+
+/// Set a thread-local locale override for parallel tests in downstream crates
+/// (where `tty59-i18n` is compiled without `cfg(test)`).
+pub fn set_thread_locale(gui_language: &str) {
+    set_thread_locale_index(locale_index(gui_language));
+}
+
+fn set_thread_locale_index(index: u8) {
+    HAS_THREAD_OVERRIDE.store(true, Ordering::Relaxed);
+    THREAD_LOCALE.with(|slot| slot.set(Some(index)));
 }
 
 pub fn t(key: L10nKey) -> &'static str {
@@ -2204,7 +2219,7 @@ pub fn t_plural(key: L10nKey, count: usize, args: &[(&str, &str)]) -> String {
 /// each category in the order Zero, One, Few, Many, Other, chosen by the same
 /// selection [`t_plural`] makes: for a measurement of every word the key can
 /// ever show. Nothing is formatted and nothing is allocated.
-pub(crate) fn plural_templates(key: L10nKey) -> [&'static str; 5] {
+pub fn plural_templates(key: L10nKey) -> [&'static str; 5] {
     let locale = current_locale_index();
     [
         PluralCategory::Zero,
@@ -2228,8 +2243,9 @@ fn apply_template(template: &'static str, args: &[(&str, &str)], count: Option<u
 }
 
 fn current_locale_index() -> usize {
-    #[cfg(test)]
-    if let Some(idx) = TEST_LOCALE.with(|slot| slot.get()) {
+    if HAS_THREAD_OVERRIDE.load(Ordering::Relaxed)
+        && let Some(idx) = THREAD_LOCALE.with(|slot| slot.get())
+    {
         return idx as usize;
     }
     CURRENT.load(Ordering::Relaxed) as usize

@@ -11,8 +11,6 @@
 //! started after the handoff would answer with an empty string. Getting the
 //! value back is something only the original process can do.
 
-#![cfg(unix)]
-
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};

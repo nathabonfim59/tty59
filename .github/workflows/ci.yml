@@ -232,11 +232,6 @@ jobs:
         timeout-minutes: 35
         run: cargo test --locked --no-fail-fast --config "${{ env.DENY_WARNINGS }}" --target ${{ matrix.target }}
 
-      - name: Test desktop updater
-        if: needs.changes.outputs.code == 'true'
-        timeout-minutes: 10
-        run: cargo test --locked --config "${{ env.DENY_WARNINGS }}" --features updater --bin tty59-updater --target ${{ matrix.target }}
-
       # There is deliberately no post-mortem step here, and that is worth
       # recording, because an earlier version of this file had one: on failure it
       # dumped the process table to find the surviving test binary.

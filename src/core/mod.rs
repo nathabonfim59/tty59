@@ -7,6 +7,8 @@ pub mod aumid;
 pub mod cli_install;
 pub mod config;
 pub mod default_terminal;
+#[cfg(test)]
+mod edns_z_flag_tests;
 pub mod explorer_context_menu;
 pub mod keychain;
 pub mod rate_meter;

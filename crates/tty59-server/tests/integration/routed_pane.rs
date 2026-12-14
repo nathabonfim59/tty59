@@ -1,5 +1,3 @@
-#![cfg(unix)]
-
 use std::io::Read;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;

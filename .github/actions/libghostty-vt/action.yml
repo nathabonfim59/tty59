@@ -139,7 +139,13 @@ runs:
         fi
         mkdir -p "$RUNNER_TEMP/zig-toolchain"
         if [ "$EXT" = zip ]; then
-          unzip -q "$RUNNER_TEMP/zig.$EXT" -d "$RUNNER_TEMP/zig-toolchain"
+          if command -v unzip >/dev/null 2>&1; then
+            unzip -q "$RUNNER_TEMP/zig.$EXT" -d "$RUNNER_TEMP/zig-toolchain"
+          elif command -v 7z >/dev/null 2>&1; then
+            7z x -bd -y "-o$RUNNER_TEMP/zig-toolchain" "$RUNNER_TEMP/zig.$EXT" >/dev/null
+          else
+            pwsh -NoProfile -Command "Expand-Archive -LiteralPath '$RUNNER_TEMP/zig.$EXT' -DestinationPath '$RUNNER_TEMP/zig-toolchain' -Force"
+          fi
         else
           tar -xJf "$RUNNER_TEMP/zig.$EXT" -C "$RUNNER_TEMP/zig-toolchain"
         fi

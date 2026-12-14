@@ -1,5 +1,3 @@
-#![cfg(unix)]
-
 use std::io::{BufRead, BufReader};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::process::{Command, Stdio};

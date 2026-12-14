@@ -1,6 +1,5 @@
 //! An agent hook run inside a pane reports to the daemon over its socket, not
 //! through the pane's tty — where the agent's own output can cut into it.
-#![cfg(unix)]
 
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};

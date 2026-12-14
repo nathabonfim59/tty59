@@ -24,7 +24,16 @@ pub mod home;
 pub mod host_ops;
 #[allow(dead_code)]
 pub mod host_registry;
-pub mod i18n;
+pub mod i18n {
+    pub use tty59_i18n::*;
+
+    // Parallel tests in `tty59` call `set_locale` across threads; route them to
+    // the thread-local override since `tty59-i18n` itself builds without `cfg(test)`.
+    #[cfg(test)]
+    pub fn set_locale(gui_language: &str) {
+        tty59_i18n::set_thread_locale(gui_language);
+    }
+}
 pub(crate) mod image_preview;
 pub mod keymap;
 pub mod local_link;
