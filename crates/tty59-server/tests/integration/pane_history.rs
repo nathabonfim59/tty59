@@ -6,8 +6,6 @@
 //! seed from it, and repoint before the shell loads any history. Nothing but a
 //! real bash reading a real rc file can say whether that happened.
 
-#![cfg(unix)]
-
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 

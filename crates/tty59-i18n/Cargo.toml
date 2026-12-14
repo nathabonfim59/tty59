@@ -1,0 +1,11 @@
+[package]
+name = "tty59-i18n"
+version.workspace = true
+edition.workspace = true
+description = "Localization keys and translation tables for tty59"
+repository = "https://github.com/nathabonfim59/tty59"
+license = "Apache-2.0"
+publish = false
+
+[lints]
+workspace = true

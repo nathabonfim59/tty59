@@ -1,4 +1,9 @@
 fn main() {
+    // Always emit a rerun-if-changed directive so Cargo does not fall back to
+    // scanning the entire package root (and re-running this script on every
+    // edit) on non-Windows targets.
+    println!("cargo:rerun-if-changed=build.rs");
+
     #[cfg(windows)]
     {
         println!("cargo:rerun-if-changed=assets/favicon.ico");
