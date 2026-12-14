@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Upgraded terminal engine to `libghostty-vt` 1.1.0 (`vt-1.1.0`)**: moved from
+  the pre-1.0 Ghostty `v1.4.0` pin onto the stable `libghostty-vt` 1.x C ABI,
+  regenerated FFI bindings, and updated `tty59-vt` to the 1.x formatter, style
+  flags, cursor style, and viewport scroll APIs.
+
 ### Fixed
 
 - **Clicking a path an agent printed from another folder opens it**: a relative
