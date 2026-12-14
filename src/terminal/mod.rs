@@ -22,6 +22,7 @@ pub(crate) mod images;
 pub mod input;
 /// The env-gated input-latency probe (research only; see its docs).
 mod inputtrace;
+mod link_hunt;
 mod link_probe;
 mod loopback;
 pub mod palette;
