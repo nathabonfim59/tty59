@@ -1260,6 +1260,17 @@ mod gpui_tests {
         "editor-file-tab-dot-4",
         "editor-file-tab-dot-5",
     ];
+    /// Files the `+N` tests open: more than any column at 1440px holds at
+    /// `TAB_MIN_W`, whatever the platform's title bar takes (on macOS there are
+    /// no window buttons in it, so six files can all fit), so some always fold.
+    const OVERFLOWING: usize = 24;
+
+    /// The unsaved dot of the file at `pos`, for positions past
+    /// [`TAB_DOT_SELECTORS`]. `debug_bounds` wants a `'static` selector; a
+    /// test leaks a few bytes.
+    fn tab_dot(pos: usize) -> &'static str {
+        format!("editor-file-tab-dot-{pos}").leak()
+    }
     const NAMES: [&str; 10] = [
         "/repo/src/changelog-history-notes.md",
         "/repo/src/alpha-component.ts",
@@ -1864,7 +1875,7 @@ mod gpui_tests {
         crate::ui::i18n::set_locale("en");
         dock_config(&mut vcx, DocumentLayout::Dock);
         resize(&mut vcx, 1440., 900.);
-        let ids: Vec<_> = (0..6)
+        let ids: Vec<_> = (0..OVERFLOWING)
             .map(|i| open_rs(&app, &mut vcx, &format!("/sweep/dirty-file-{i}.rs")))
             .collect();
         app.update_in(&mut vcx, |app, window, cx| {
@@ -1898,14 +1909,12 @@ mod gpui_tests {
             });
 
             let active_pos = app.read_with(&vcx, |app, _| app.tab_code().unwrap().active);
-            let inactive_drawn = TAB_DOT_SELECTORS
-                .iter()
-                .enumerate()
-                .any(|(pos, sel)| pos != active_pos && vcx.debug_bounds(sel).is_some());
+            let inactive_drawn = (0..OVERFLOWING)
+                .any(|pos| pos != active_pos && vcx.debug_bounds(tab_dot(pos)).is_some());
             for (site, drawn) in [
                 (
                     "active tab dot",
-                    vcx.debug_bounds(TAB_DOT_SELECTORS[active_pos]).is_some(),
+                    vcx.debug_bounds(tab_dot(active_pos)).is_some(),
                 ),
                 ("inactive tab dot", inactive_drawn),
                 (
@@ -2005,7 +2014,7 @@ mod gpui_tests {
         resize(&mut vcx, 1440., 900.);
 
         let mut ids = Vec::new();
-        for i in 0..6 {
+        for i in 0..OVERFLOWING {
             ids.push(open_rs(&app, &mut vcx, &format!("/dots/dirty-file-{i}.rs")));
         }
         // The buffers are marked dirty the way the editor does it, and the
@@ -2023,7 +2032,7 @@ mod gpui_tests {
         vcx.run_until_parked();
 
         let tab_dot = vcx
-            .debug_bounds(TAB_DOT_SELECTORS[active_pos])
+            .debug_bounds(tab_dot(active_pos))
             .expect("dirty tab dot should be painted");
         assert_eq!(
             tab_dot.size,

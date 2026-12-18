@@ -13512,7 +13512,15 @@ pub(crate) mod test_window {
         /// — which, without this, was the measurement's own. Any delivery
         /// restarts the hold, so the wait is as long as the runner needs and
         /// no longer.
+        ///
+        /// Longer on macOS: `FSEvents` batches in the kernel before it
+        /// delivers, and on a loaded CI runner a fixture's writes (the big SCM
+        /// repository's copy, say) came in well after 400ms of quiet, then
+        /// redrew the panel inside the window being counted.
+        #[cfg(not(target_os = "macos"))]
         const QUIET_HOLD: std::time::Duration = std::time::Duration::from_millis(400);
+        #[cfg(target_os = "macos")]
+        const QUIET_HOLD: std::time::Duration = std::time::Duration::from_millis(1500);
 
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
         let mut quiet_since: Option<std::time::Instant> = None;
