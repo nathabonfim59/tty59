@@ -7,8 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [26.20.0] - 2026-12-18
+
+### Added
+
+- **Select several sidebar tabs and move or close them together**: Ctrl-click
+  (Cmd on macOS) adds or removes a row and Shift-click picks a range; a right
+  click on the selection offers Move N Tabs to Group and Close N Tabs. Closing
+  many tabs that leave tty59 worktrees behind asks about all of them in one
+  dialog instead of one prompt per tab.
+- **Agent skills you can install from the binaries**: `tty59 skill install`
+  puts the tty59 skill in `~/.claude/skills` (or `~/.agents/skills`, or any
+  `--dir`), and `tty59-server skill install` does the same for agents on a
+  remote machine, VM or container, with a shim that follows server upgrades.
+  A reinstall replaces only what tty59 wrote; someone else's skill is refused
+  unless `--force`, which backs it up.
+- **Pane commands on `tty59-server`**: `scope`, `ls`, `tab new|close`, `split`,
+  `send`, `capture`, `procs`, `wait` and `close`, scoped to the caller's
+  workspace and group, so a remote agent can drive its neighbours too.
+
 ### Changed
 
+- **Ctrl+Shift+Enter (Cmd+Shift+Enter on macOS) fills the workspace with the
+  focused document**: from the code editor, a preview or a diff it toggles
+  document fill and docks back at the same width; from a terminal it still
+  zooms the pane. Insert Line Above no longer has a default chord.
+- **Faster builds**: lighter debug info, parallel codegen and no
+  single-unit release LTO make release builds about three times faster; the
+  translations and the updater are their own crates.
 - **Upgraded terminal engine to `libghostty-vt` 1.1.0 (`vt-1.1.0`)**: moved from
   the pre-1.0 Ghostty `v1.4.0` pin onto the stable `libghostty-vt` 1.x C ABI,
   regenerated FFI bindings, and updated `tty59-vt` to the 1.x formatter, style
@@ -33,6 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Zsh multiline history**: keeps `\`-continued lines inside their original
   command entry instead of splitting them into separate commands (backported
   from `l0ng-ai/tty7`).
+- **Skills installed from Windows work in bash**: the embedded skill files are
+  kept LF on every checkout, so the `tty59-remote` shim no longer carries `\r`.
 
 ## [26.19.0] - 2026-11-23
 
