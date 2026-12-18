@@ -7180,11 +7180,29 @@ mod a5alt_tests {
         let modifiers = hold(&app, &mut vcx);
         vcx.simulate_click(spot, modifiers);
         vcx.run_until_parked();
-        assert_eq!(
-            app.read_with(&vcx, |app, _| (app.active, app.tabs.len())),
-            (1, 3),
-            "a click on the held badge activates its row and closes nothing"
-        );
+        // Where the chord is also the multi-select modifier (Cmd on macOS), a
+        // click with it held is a multi-select click anywhere on the row, the
+        // slot included: it picks the row rather than activating it.
+        let picks = modifiers.secondary() || modifiers.shift;
+        let (active, tabs, picked) = app.read_with(&vcx, |app, _| {
+            (app.active, app.tabs.len(), app.is_tab_selected(1))
+        });
+        assert_eq!(tabs, 3, "a click on the held badge closes nothing");
+        if picks {
+            assert_eq!(
+                (active, picked),
+                (0, true),
+                "a click on the held badge picks its row ({modifiers:?})"
+            );
+        } else {
+            assert_eq!(active, 1, "a click on the held badge activates its row");
+        }
+        // A close with a selection up is the selection's; this half is about
+        // the one row's slot.
+        app.update_in(&mut vcx, |app, _, cx| {
+            app.tab_selection.clear();
+            cx.notify();
+        });
 
         release(&app, &mut vcx);
         vcx.simulate_mouse_move(spot, None::<gpui::MouseButton>, Modifiers::none());

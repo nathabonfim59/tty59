@@ -8,3 +8,8 @@ assets/windows/conpty/**/*.exe binary
 src/terminal/view/fixtures/*.txt -text
 # Recorded PTY bytes are replayed exactly: no line-ending rewrite on checkout.
 src/terminal/view/fixtures/path_links/*.pty -text
+# Agent skills are embedded with include_str! and installed as-is: frontmatter
+# parsers want "---\n", and the shell shim must not carry \r into bash. Keep
+# them LF on every checkout, Windows included.
+skills/** text eol=lf
+crates/tty59-server/skill/** text eol=lf

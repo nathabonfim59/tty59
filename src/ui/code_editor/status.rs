@@ -775,7 +775,10 @@ mod gpui_tests {
         open_rs(&app, &mut vcx, PATH);
         // Larger type, within the supported range, and the right panel open on
         // Info at 240: a narrow document column inside a window the product
-        // makes, so the boundary falls between 720 and 1600.
+        // makes, so the boundary falls between 720 and WIDE, a 2560-point
+        // display. Where it lands follows the platform's font metrics: on
+        // macOS it is past 1600.
+        const WIDE: f32 = 2560.;
         enlarge_ui(&mut vcx, 6.);
         vcx.update(|_, cx| {
             let mut config = cx.global::<Config>().clone();
@@ -786,7 +789,7 @@ mod gpui_tests {
             app.right_panel_width.set(240.);
             app.set_right_panel_tab(RightPanelTab::Info, cx);
         });
-        at(&mut vcx, 1600.);
+        at(&mut vcx, WIDE);
         for name in ITEMS {
             assert!(vcx.debug_bounds(name).is_some(), "{name} is drawn wide");
         }
@@ -804,18 +807,18 @@ mod gpui_tests {
             let row = vcx.debug_bounds("editor-status").expect("the status row");
             row.size.width - px(2. * crate::ui::app::CONTENT_INSET)
         };
-        let (at_min, at_max) = (inner_at(&mut vcx, 720.), inner_at(&mut vcx, 1600.));
+        let (at_min, at_max) = (inner_at(&mut vcx, 720.), inner_at(&mut vcx, WIDE));
         assert!(
             at_min < need,
             "the boundary is not above the product's narrowest window: need {need:?}, \
-             inner {at_min:?} at 720 and {at_max:?} at 1600"
+             inner {at_min:?} at 720 and {at_max:?} at {WIDE}"
         );
         assert!(
             at_max >= need,
-            "the six do not fit even at 1600: need {need:?}, inner {at_min:?} at 720 and {at_max:?} at 1600"
+            "the six do not fit even at {WIDE}: need {need:?}, inner {at_min:?} at 720 and {at_max:?} at {WIDE}"
         );
         // The narrowest whole window width whose row holds them.
-        let (mut lo, mut hi) = (720, 1600);
+        let (mut lo, mut hi) = (720, WIDE as i32);
         while hi - lo > 1 {
             let mid = (lo + hi) / 2;
             if inner_at(&mut vcx, mid as f32) >= need {
