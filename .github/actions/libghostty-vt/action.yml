@@ -39,7 +39,7 @@ inputs:
     required: true
   ghostty-version:
     description: Pinned Ghostty tag (mise.toml's vt:fetch pins the same)
-    default: v1.4.0
+    default: vt-1.1.0
   zig-version:
     description: Zig that builds it (tty59-vt-sys/mise.toml pins the same)
     default: 0.17.0
@@ -82,7 +82,7 @@ runs:
         key: libghostty-vt-${{ inputs.ghostty-version }}-zig${{ inputs.zig-version }}-${{ inputs.target }}-${{ inputs.flags }}
 
     # Zig 0.17.0 — deliberately NOT the 0.16 that `cargo zigbuild` uses
-    # elsewhere in CI: Ghostty v1.4.0's build requires 0.17, and the two
+    # elsewhere in CI: libghostty-vt 1.1.0's build requires 0.17, and the two
     # coexist as separate toolchain installs without stepping on each
     # other.
     #

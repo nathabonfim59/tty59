@@ -90,7 +90,6 @@ fn last_text_occupied_row(handle: sys::GhosttyTerminal, cols: usize, total_rows:
                     },
                 };
                 let mut r = sys::GhosttyGridRef {
-                    size: std::mem::size_of::<sys::GhosttyGridRef>(),
                     node: std::ptr::null_mut(),
                     x: 0,
                     y: 0,
@@ -129,20 +128,20 @@ pub(crate) fn formatter_plain(handle: sys::GhosttyTerminal) -> String {
     // the live handle, passing the types each entry point documents; the
     // formatter is a pure reader of the terminal's current state.
     unsafe {
-        let options = sys::GhosttyFormatterTerminalOptions {
-            size: std::mem::size_of::<sys::GhosttyFormatterTerminalOptions>(),
-            emit: sys::GhosttyFormatterFormat_GHOSTTY_FORMATTER_FORMAT_PLAIN,
-            unwrap: true,
-            trim: true,
-            extra: std::mem::zeroed(),
-            selection: std::ptr::null(),
-        };
         let mut formatter: sys::GhosttyFormatter = std::ptr::null_mut();
-        if sys::ghostty_formatter_terminal_new(std::ptr::null(), &mut formatter, handle, options)
+        if sys::ghostty_formatter_terminal_new(std::ptr::null(), &mut formatter, handle)
             != sys::GhosttyResult_GHOSTTY_SUCCESS
         {
             return String::new();
         }
+        // Plain output with trim=true is the default; unwrap joins soft-wrapped
+        // rows.
+        let unwrap = true;
+        let _ = sys::ghostty_formatter_set(
+            formatter,
+            sys::GhosttyFormatterOption_GHOSTTY_FORMATTER_OPT_UNWRAP,
+            (&unwrap as *const bool).cast(),
+        );
         // Size query first (NULL buffer), then one fill.
         let mut needed = 0usize;
         let mut buf = Vec::new();

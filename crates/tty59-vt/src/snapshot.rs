@@ -35,7 +35,7 @@ use sys::GhosttyTerminalData_GHOSTTY_TERMINAL_DATA_ROWS as DATA_ROWS;
 pub(crate) fn style_color_from_raw(raw: &sys::GhosttyStyleColor) -> StyleColor {
     // SAFETY: reading a union arm is sound when the tag says that arm is
     // active, which is exactly the check below.
-    match raw.tag {
+    match sys::GhosttyStyleColorTag::from(raw.tag) {
         x if x == sys::GhosttyStyleColorTag_GHOSTTY_STYLE_COLOR_PALETTE => unsafe {
             StyleColor::Palette(raw.value.palette)
         },
@@ -48,6 +48,26 @@ pub(crate) fn style_color_from_raw(raw: &sys::GhosttyStyleColor) -> StyleColor {
         },
         _ => StyleColor::None,
     }
+}
+
+/// Bitmask layout of `GhosttyStyleFlags` frozen in `include/ghostty/vt/style.h`
+/// (libghostty-vt 1.0+ ABI): bits 0..=7 are on/off attributes, bits 8..=10 hold
+/// the `GhosttySgrUnderline` discriminant.
+pub(crate) const STYLE_FLAG_BOLD: u16 = 1 << 0;
+pub(crate) const STYLE_FLAG_ITALIC: u16 = 1 << 1;
+pub(crate) const STYLE_FLAG_FAINT: u16 = 1 << 2;
+pub(crate) const STYLE_FLAG_BLINK: u16 = 1 << 3;
+pub(crate) const STYLE_FLAG_INVERSE: u16 = 1 << 4;
+pub(crate) const STYLE_FLAG_INVISIBLE: u16 = 1 << 5;
+pub(crate) const STYLE_FLAG_STRIKETHROUGH: u16 = 1 << 6;
+pub(crate) const STYLE_FLAG_OVERLINE: u16 = 1 << 7;
+pub(crate) const STYLE_UNDERLINE_SHIFT: u16 = 8;
+pub(crate) const STYLE_UNDERLINE_MASK: u16 = 0x7 << STYLE_UNDERLINE_SHIFT;
+
+/// Extract the underline style from a `GhosttyStyle`'s `flags` bitmask.
+pub(crate) fn style_underline(flags: sys::GhosttyStyleFlags) -> Underline {
+    let raw = ((flags & STYLE_UNDERLINE_MASK) >> STYLE_UNDERLINE_SHIFT) as sys::GhosttySgrUnderline;
+    underline_from_raw(raw)
 }
 
 /// The background color a content tag carries (`BG_COLOR_PALETTE` /
@@ -95,7 +115,7 @@ fn tagged_bg(
 }
 
 /// A C SGR-underline value to the model's enum.
-pub(crate) fn underline_from_raw(raw: i32) -> Underline {
+pub(crate) fn underline_from_raw(raw: sys::GhosttySgrUnderline) -> Underline {
     use sys::GhosttySgrUnderline_GHOSTTY_SGR_UNDERLINE_DASHED as DASHED;
     use sys::GhosttySgrUnderline_GHOSTTY_SGR_UNDERLINE_DOTTED as DOTTED;
     use sys::GhosttySgrUnderline_GHOSTTY_SGR_UNDERLINE_DOUBLE as DOUBLE;
@@ -171,11 +191,9 @@ pub(crate) fn take(handle: sys::GhosttyTerminal) -> Snapshot {
                     },
                 },
             };
-            // SAFETY: `grid_ref` is passed a zeroed, size-initialized ref
-            // struct and a well-formed viewport point; it only writes
-            // through `out_ref`.
+            // SAFETY: `grid_ref` is passed a zeroed ref struct and a
+            // well-formed viewport point; it only writes through `out_ref`.
             let mut r = sys::GhosttyGridRef {
-                size: std::mem::size_of::<sys::GhosttyGridRef>(),
                 node: std::ptr::null_mut(),
                 x: 0,
                 y: 0,
@@ -336,15 +354,15 @@ pub(crate) fn read_cell(r: &sys::GhosttyGridRef, hyperlinks: &mut Vec<String>) -
                 bg => bg,
             },
             underline_color: style_color_from_raw(&style.underline_color),
-            bold: style.bold,
-            italic: style.italic,
-            dim: style.faint,
-            blink: style.blink,
-            inverse: style.inverse,
-            invisible: style.invisible,
-            strikethrough: style.strikethrough,
-            overline: style.overline,
-            underline: underline_from_raw(style.underline),
+            bold: style.flags & STYLE_FLAG_BOLD != 0,
+            italic: style.flags & STYLE_FLAG_ITALIC != 0,
+            dim: style.flags & STYLE_FLAG_FAINT != 0,
+            blink: style.flags & STYLE_FLAG_BLINK != 0,
+            inverse: style.flags & STYLE_FLAG_INVERSE != 0,
+            invisible: style.flags & STYLE_FLAG_INVISIBLE != 0,
+            strikethrough: style.flags & STYLE_FLAG_STRIKETHROUGH != 0,
+            overline: style.flags & STYLE_FLAG_OVERLINE != 0,
+            underline: style_underline(style.flags),
             hyperlink,
             semantic: match semantic {
                 x if x == sys::GhosttyCellSemanticContent_GHOSTTY_CELL_SEMANTIC_INPUT => {

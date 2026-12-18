@@ -398,11 +398,11 @@ impl Terminal {
     /// Move the viewport. Scrolling is view-only — it changes what a
     /// snapshot of the viewport shows, never the active area or the PTY.
     pub fn scroll(&mut self, target: ScrollTarget) {
-        use sys::GhosttyTerminalScrollViewportTag_GHOSTTY_SCROLL_VIEWPORT_BOTTOM as TAG_BOTTOM;
-        use sys::GhosttyTerminalScrollViewportTag_GHOSTTY_SCROLL_VIEWPORT_DELTA as TAG_DELTA;
-        use sys::GhosttyTerminalScrollViewportTag_GHOSTTY_SCROLL_VIEWPORT_DELTA_PROMPT as TAG_DELTA_PROMPT;
-        use sys::GhosttyTerminalScrollViewportTag_GHOSTTY_SCROLL_VIEWPORT_ROW as TAG_ROW;
-        use sys::GhosttyTerminalScrollViewportTag_GHOSTTY_SCROLL_VIEWPORT_TOP as TAG_TOP;
+        use sys::GhosttyTerminalScrollViewportTag_GHOSTTY_TERMINAL_SCROLL_VIEWPORT_BOTTOM as TAG_BOTTOM;
+        use sys::GhosttyTerminalScrollViewportTag_GHOSTTY_TERMINAL_SCROLL_VIEWPORT_DELTA as TAG_DELTA;
+        use sys::GhosttyTerminalScrollViewportTag_GHOSTTY_TERMINAL_SCROLL_VIEWPORT_DELTA_PROMPT as TAG_DELTA_PROMPT;
+        use sys::GhosttyTerminalScrollViewportTag_GHOSTTY_TERMINAL_SCROLL_VIEWPORT_ROW as TAG_ROW;
+        use sys::GhosttyTerminalScrollViewportTag_GHOSTTY_TERMINAL_SCROLL_VIEWPORT_TOP as TAG_TOP;
 
         // The C side is a tagged union whose payload is one integer (delta,
         // absolute row, or prompt delta) padded to u64; each arm below sets

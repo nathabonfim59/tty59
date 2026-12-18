@@ -23,15 +23,19 @@ use tty59_vt_sys as sys;
 
 use crate::ghostty::{Engine, RenderHandles};
 use crate::model::{Cell, CellWidth, CursorShape, CursorStyle, Frame, Row};
-use crate::snapshot::{style_color_from_raw, underline_from_raw};
+use crate::snapshot::{
+    STYLE_FLAG_BLINK, STYLE_FLAG_BOLD, STYLE_FLAG_FAINT, STYLE_FLAG_INVERSE, STYLE_FLAG_INVISIBLE,
+    STYLE_FLAG_ITALIC, STYLE_FLAG_OVERLINE, STYLE_FLAG_STRIKETHROUGH, style_color_from_raw,
+    style_underline,
+};
 
 use sys::GhosttyCellData_GHOSTTY_CELL_DATA_CONTENT_TAG as CELL_CONTENT_TAG;
 use sys::GhosttyCellData_GHOSTTY_CELL_DATA_HAS_HYPERLINK as CELL_HAS_HYPERLINK;
 use sys::GhosttyCellData_GHOSTTY_CELL_DATA_WIDE as CELL_WIDE;
-use sys::GhosttyRenderStateCursorVisualStyle_GHOSTTY_RENDER_STATE_CURSOR_VISUAL_STYLE_BAR as STYLE_BAR;
-use sys::GhosttyRenderStateCursorVisualStyle_GHOSTTY_RENDER_STATE_CURSOR_VISUAL_STYLE_BLOCK as STYLE_BLOCK;
-use sys::GhosttyRenderStateCursorVisualStyle_GHOSTTY_RENDER_STATE_CURSOR_VISUAL_STYLE_BLOCK_HOLLOW as STYLE_HOLLOW;
-use sys::GhosttyRenderStateCursorVisualStyle_GHOSTTY_RENDER_STATE_CURSOR_VISUAL_STYLE_UNDERLINE as STYLE_UNDERLINE;
+use sys::GhosttyCursorStyle_GHOSTTY_CURSOR_STYLE_BAR as STYLE_BAR;
+use sys::GhosttyCursorStyle_GHOSTTY_CURSOR_STYLE_BLOCK as STYLE_BLOCK;
+use sys::GhosttyCursorStyle_GHOSTTY_CURSOR_STYLE_BLOCK_HOLLOW as STYLE_HOLLOW;
+use sys::GhosttyCursorStyle_GHOSTTY_CURSOR_STYLE_UNDERLINE as STYLE_UNDERLINE;
 use sys::GhosttyRenderStateData_GHOSTTY_RENDER_STATE_DATA_COLS as DATA_COLS;
 use sys::GhosttyRenderStateData_GHOSTTY_RENDER_STATE_DATA_CURSOR as DATA_CURSOR;
 use sys::GhosttyRenderStateData_GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR as DATA_ROW_ITERATOR;
@@ -264,7 +268,6 @@ pub(crate) fn fill(engine: &Engine, frame: &mut Frame, want_sliver: bool) {
                             },
                         };
                         let mut r = sys::GhosttyGridRef {
-                            size: std::mem::size_of::<sys::GhosttyGridRef>(),
                             node: std::ptr::null_mut(),
                             x: 0,
                             y: 0,
@@ -442,15 +445,15 @@ fn fill_cell(
         bg => bg,
     };
     out.underline_color = style_color_from_raw(&style.underline_color);
-    out.bold = style.bold;
-    out.italic = style.italic;
-    out.dim = style.faint;
-    out.blink = style.blink;
-    out.inverse = style.inverse;
-    out.invisible = style.invisible;
-    out.strikethrough = style.strikethrough;
-    out.overline = style.overline;
-    out.underline = underline_from_raw(style.underline);
+    out.bold = style.flags & STYLE_FLAG_BOLD != 0;
+    out.italic = style.flags & STYLE_FLAG_ITALIC != 0;
+    out.dim = style.flags & STYLE_FLAG_FAINT != 0;
+    out.blink = style.flags & STYLE_FLAG_BLINK != 0;
+    out.inverse = style.flags & STYLE_FLAG_INVERSE != 0;
+    out.invisible = style.flags & STYLE_FLAG_INVISIBLE != 0;
+    out.strikethrough = style.flags & STYLE_FLAG_STRIKETHROUGH != 0;
+    out.overline = style.flags & STYLE_FLAG_OVERLINE != 0;
+    out.underline = style_underline(style.flags);
     out.hyperlink = hyperlink;
     out.semantic = crate::model::Semantic::Output;
 }
