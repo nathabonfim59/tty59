@@ -68,7 +68,6 @@ fn grid_ref(
     point: GridPoint,
 ) -> Option<sys::GhosttyGridRef> {
     let mut r = sys::GhosttyGridRef {
-        size: std::mem::size_of::<sys::GhosttyGridRef>(),
         node: std::ptr::null_mut(),
         x: 0,
         y: 0,
@@ -303,15 +302,10 @@ impl Engine {
         // option; failures are surfaced rather than swallowed.
         unsafe {
             let cursor = match options.cursor_style.shape {
-                CursorShape::Block => {
-                    sys::GhosttyTerminalCursorStyle_GHOSTTY_TERMINAL_CURSOR_STYLE_BLOCK
-                }
-                CursorShape::Beam => {
-                    sys::GhosttyTerminalCursorStyle_GHOSTTY_TERMINAL_CURSOR_STYLE_BAR
-                }
-                CursorShape::Underline | CursorShape::HollowBlock => {
-                    sys::GhosttyTerminalCursorStyle_GHOSTTY_TERMINAL_CURSOR_STYLE_UNDERLINE
-                }
+                CursorShape::Block => sys::GhosttyCursorStyle_GHOSTTY_CURSOR_STYLE_BLOCK,
+                CursorShape::Beam => sys::GhosttyCursorStyle_GHOSTTY_CURSOR_STYLE_BAR,
+                CursorShape::Underline => sys::GhosttyCursorStyle_GHOSTTY_CURSOR_STYLE_UNDERLINE,
+                CursorShape::HollowBlock => sys::GhosttyCursorStyle_GHOSTTY_CURSOR_STYLE_UNDERLINE,
             };
             self.term
                 .set_raw(
@@ -484,7 +478,6 @@ impl Engine {
         let handle = self.term.handle();
         let history = self.history();
         let mut sel = sys::GhosttySelection {
-            size: std::mem::size_of::<sys::GhosttySelection>(),
             start: unsafe { std::mem::zeroed() },
             end: unsafe { std::mem::zeroed() },
             rectangle: false,
@@ -537,7 +530,6 @@ impl Engine {
             boundary_codepoints_len: boundaries.len(),
         };
         let mut sel = sys::GhosttySelection {
-            size: std::mem::size_of::<sys::GhosttySelection>(),
             start: unsafe { std::mem::zeroed() },
             end: unsafe { std::mem::zeroed() },
             rectangle: false,
@@ -627,7 +619,6 @@ impl Engine {
             return;
         };
         let sel = sys::GhosttySelection {
-            size: std::mem::size_of::<sys::GhosttySelection>(),
             start,
             end,
             rectangle,
@@ -950,7 +941,7 @@ impl RenderHandles {
         unsafe {
             sys::ghostty_render_state_set(
                 self.state,
-                sys::GhosttyRenderStateOption_GHOSTTY_RENDER_STATE_OPTION_OVERSCAN,
+                sys::GhosttyRenderStateOption_GHOSTTY_RENDER_STATE_OPT_OVERSCAN,
                 &request as *const _ as *const c_void,
             );
         }
@@ -1093,46 +1084,83 @@ impl SessionRead for Engine {
             return None;
         }
         let handle = self.term.handle();
-        let options = sys::GhosttyTerminalSelectionFormatOptions {
-            size: std::mem::size_of::<sys::GhosttyTerminalSelectionFormatOptions>(),
-            emit: sys::GhosttyFormatterFormat_GHOSTTY_FORMATTER_FORMAT_PLAIN,
-            // Unwrap joins soft-wrapped rows and trim drops the padding a
-            // rectangle pads in — the same conversions the replaced engine
-            // applied while building its selection strings.
-            unwrap: true,
-            trim: true,
-            selection: std::ptr::null(),
+        let mut sel = sys::GhosttySelection {
+            start: unsafe { std::mem::zeroed() },
+            end: unsafe { std::mem::zeroed() },
+            rectangle: false,
         };
-        let mut len = 0usize;
-        // SAFETY: the size-query form is the documented way to learn the
-        // output length; options carry the documented types.
+        // SAFETY: `GhosttySelection*` is the documented output for the active
+        // selection; read and passed to the formatter below before any mutation.
         let r = unsafe {
-            sys::ghostty_terminal_selection_format_buf(
+            sys::ghostty_terminal_get(
                 handle,
-                options,
-                std::ptr::null_mut(),
-                0,
-                &mut len,
-            )
-        };
-        if r == sys::GhosttyResult_GHOSTTY_NO_VALUE {
-            return None;
-        }
-        let mut buf = vec![0u8; len];
-        // SAFETY: `buf` is exactly the size the first call asked for.
-        let r = unsafe {
-            sys::ghostty_terminal_selection_format_buf(
-                handle,
-                options,
-                buf.as_mut_ptr(),
-                buf.len(),
-                &mut len,
+                DATA_SELECTION_CODE,
+                &mut sel as *mut _ as *mut c_void,
             )
         };
         if r != sys::GhosttyResult_GHOSTTY_SUCCESS {
             return None;
         }
-        buf.truncate(len);
+        let mut formatter: sys::GhosttyFormatter = std::ptr::null_mut();
+        // SAFETY: creates a plain-text formatter scoped to the active selection
+        // with unwrap=true and trim=true (matching the replaced selection
+        // formatter) and frees it before returning.
+        let buf = unsafe {
+            if sys::ghostty_formatter_terminal_new(std::ptr::null(), &mut formatter, handle)
+                != sys::GhosttyResult_GHOSTTY_SUCCESS
+            {
+                return None;
+            }
+            let unwrap = true;
+            let trim = true;
+            let set_ok = sys::ghostty_formatter_set(
+                formatter,
+                sys::GhosttyFormatterOption_GHOSTTY_FORMATTER_OPT_SELECTION,
+                (&sel as *const sys::GhosttySelection).cast(),
+            ) == sys::GhosttyResult_GHOSTTY_SUCCESS
+                && sys::ghostty_formatter_set(
+                    formatter,
+                    sys::GhosttyFormatterOption_GHOSTTY_FORMATTER_OPT_UNWRAP,
+                    (&unwrap as *const bool).cast(),
+                ) == sys::GhosttyResult_GHOSTTY_SUCCESS
+                && sys::ghostty_formatter_set(
+                    formatter,
+                    sys::GhosttyFormatterOption_GHOSTTY_FORMATTER_OPT_TRIM,
+                    (&trim as *const bool).cast(),
+                ) == sys::GhosttyResult_GHOSTTY_SUCCESS;
+            if !set_ok {
+                sys::ghostty_formatter_free(formatter);
+                return None;
+            }
+            let mut len = 0usize;
+            let r = sys::ghostty_formatter_format_buf(formatter, std::ptr::null_mut(), 0, &mut len);
+            let buf = if r == sys::GhosttyResult_GHOSTTY_SUCCESS {
+                // Empty formatted output (e.g. a selection spanning only blank
+                // cells): return an empty buffer so the blank-line padding loop
+                // below restores the expected hard line breaks.
+                Vec::new()
+            } else if r == sys::GhosttyResult_GHOSTTY_OUT_OF_SPACE {
+                let mut buf = vec![0u8; len];
+                let mut written = 0usize;
+                let r = sys::ghostty_formatter_format_buf(
+                    formatter,
+                    buf.as_mut_ptr(),
+                    buf.len(),
+                    &mut written,
+                );
+                if r != sys::GhosttyResult_GHOSTTY_SUCCESS {
+                    sys::ghostty_formatter_free(formatter);
+                    return None;
+                }
+                buf.truncate(written);
+                buf
+            } else {
+                sys::ghostty_formatter_free(formatter);
+                return None;
+            };
+            sys::ghostty_formatter_free(formatter);
+            buf
+        };
         let mut text = String::from_utf8_lossy(&buf).into_owned();
         // The engine's formatter trims the trailing blank rows a selection
         // can cover; the converter being replaced emitted a part for every
@@ -1213,7 +1241,6 @@ impl SessionRead for Engine {
         let needed = buffer.len;
         let mut matches = vec![
             sys::GhosttySelection {
-                size: std::mem::size_of::<sys::GhosttySelection>(),
                 start: unsafe { std::mem::zeroed() },
                 end: unsafe { std::mem::zeroed() },
                 rectangle: false,

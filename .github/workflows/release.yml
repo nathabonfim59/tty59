@@ -142,8 +142,6 @@ jobs:
         shell: bash
         run: |
           cargo build --release --locked --target "${{ matrix.target }}"
-          cargo build --release --locked --features updater \
-            --bin tty59-updater --target "${{ matrix.target }}"
 
       # The engine archive must be linked IN, not shipped beside: a build
       # that picked up a shared libghostty would grow a runtime dependency

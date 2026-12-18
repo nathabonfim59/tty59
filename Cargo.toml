@@ -13,11 +13,6 @@ default-run = "tty59-app"
 name = "tty59-app"
 path = "src/main.rs"
 
-[[bin]]
-name = "tty59-updater"
-path = "src/bin/tty59-updater.rs"
-required-features = ["updater"]
-
 [dependencies]
 # The framework-free half of tty59: wire protocol, session daemon, PTY, the
 # native SSH engine, and the domain model the headless `tty59-server` shares with
@@ -39,6 +34,7 @@ tty59-core = { path = "crates/tty59-core", features = ["gssapi", "remote-install
 # (`core::mobile`). Lives in the GUI binary only: tty59-server is the lean static
 # binary pushed to remote machines, and must not grow iroh.
 tty59-gateway = { path = "crates/tty59-gateway" }
+tty59-i18n = { path = "crates/tty59-i18n" }
 # Draws the pairing code in Settings → Mobile.
 qrcode = { version = "0.14", default-features = false }
 
@@ -168,7 +164,7 @@ resvg = { version = "0.47", default-features = false }
 # which tty59's AppImage doesn't bundle and the x11/wayland gpui backends don't
 # pull. Linux instead uses `ksni` below.
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
-tray-icon = "0.24"
+tray-icon = "0.25"
 
 # The pty-size ioctl in `terminal::generator` is the only libc user left in the
 # GUI (the daemon's own libc calls went to tty59-core), and it is Unix-only — so
@@ -200,10 +196,6 @@ windows-sys = { version = "0.61", features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
-# The standalone updater extracts only Windows release ZIPs. Reuse the async
-# reader already present in Cargo.lock and enable only the Deflate codec emitted
-# by PowerShell's Compress-Archive.
-async_zip = { version = "0.0.19", default-features = false, features = ["deflate"], optional = true }
 
 # COM for toast branding (`core::aumid`): IShellLinkW + IPropertyStore stamp
 # System.AppUserModel.ID onto the Start Menu shortcut, which Windows requires
@@ -288,8 +280,10 @@ ksni = { version = "0.3.6", default-features = false, features = ["blocking", "a
 gpui = { workspace = true, features = ["test-support"] }
 # A disk assertion can hold the test config write lock while its own UI saves re-enter.
 parking_lot = "0.12"
-# tests/edns_z_flag.rs drives iroh's resolver, so the simple-dns patch below is
-# checked by the default `cargo test` CI runs, which skips tty59-gateway.
+# src/core/edns_z_flag_tests.rs drives iroh's resolver, so the simple-dns patch
+# below is checked by the default `cargo test` CI runs (which skips tty59-gateway).
+# Kept as a unit test rather than under `tests/` so `cargo test` does not build
+# and link an extra non-test copy of `tty59-app` solely to supply CARGO_BIN_EXE.
 iroh = "1.2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 
@@ -298,7 +292,6 @@ workspace = true
 
 [features]
 default = []
-updater = ["dep:async_zip"]
 # ---- Standalone workspace mirroring gpui-component's pins so the git/source
 # ---- caches are shared and versions stay aligned. ----
 [workspace]
@@ -306,7 +299,7 @@ members = ["crates/*"]
 # The root `tty59` package is a member implicitly; naming every crate here is
 # what makes a bare `cargo build` / `cargo test` at the root cover the whole
 # workspace, which is how CI invokes them.
-default-members = [".", "crates/tty59-core", "crates/tty59-server", "crates/tty59-cli", "crates/tty59-agent-detect"]
+default-members = [".", "crates/tty59-core", "crates/tty59-server", "crates/tty59-cli", "crates/tty59-agent-detect", "crates/tty59-i18n", "crates/tty59-updater"]
 
 [workspace.package]
 edition = "2024"
@@ -355,10 +348,13 @@ smol = "2"
 # truncating packets that inflate past 2x — without them a host with
 # `Compression yes` connects and never prints a byte (#997). GSSAPI has since
 # landed upstream (#738, in 0.62.7 / 0.63), but 0.62.7 lacks 24e2c374 and 0.63
-# changes `check_server_key`; drop this patch when moving to 0.63.2+. Pinned
+# changes `check_server_key`. Also Eugeny/russh b10506ea8, which re-arms the
+# keepalive timer before authentication — without it a session still in key
+# exchange or waiting on a password spins a core (#1340). Drop this patch when
+# moving to 0.65.0+, the first release with all three. Pinned
 # to an exact rev (never a branch): russh is the SSH protocol layer handling
 # user credentials, and `cargo update` must not change what it builds.
-russh = { git = "https://github.com/l0ng-ai/russh", rev = "34f73e68d875b6fc2529654102ee65bafc691c59" }
+russh = { git = "https://github.com/l0ng-ai/russh", rev = "1511ab781b5bf13fbcd19efa3aa6258adf314dde" }
 # simple-dns 0.12.0 with the EDNS OPT TTL read at RFC 6891's offsets: upstream
 # takes the extended RCODE from the low byte, where the DO/Z flags live, so a
 # resolver that sets a Z bit (Clash-style fake-IP DNS does) turns every answer
@@ -374,26 +370,48 @@ type_complexity = "allow"
 too_many_arguments = "allow"
 
 [profile.dev]
-codegen-units = 16
-debug = "limited"
-split-debuginfo = "unpacked"
+# Keep file:line in backtraces (matching CI) while cutting DWARF generation
+# and link time sharply. `codegen-units` stays at Cargo's default (256 for
+# incremental workspace builds, 16 for dependencies) instead of capping at 16,
+# and `split-debuginfo` uses each platform's default (already `unpacked` on
+# macOS, and avoiding Split DWARF `.dwo` churn on Linux with `ld.lld`).
+debug = "line-tables-only"
 
+# Third-party crates do not need debuginfo in dev/test builds: dropping it
+# shrinks `target/` and the debug binary, speeds up LLVM passes (especially on
+# the optimized deps below), and cuts link time. Workspace crates still inherit
+# `debug = "line-tables-only"` above.
+[profile.dev.package."*"]
+debug = false
+
+# Render/layout/runtime dependencies stay optimized so `cargo dev` stays snappy,
+# tuned to avoid paying `-O3` compile cost on crates that build twice when
+# `cargo test` enables `gpui/test-support`.
 [profile.dev.package]
-resvg = { opt-level = 3 }
-rustybuzz = { opt-level = 3 }
-taffy = { opt-level = 3 }
-ttf-parser = { opt-level = 3 }
-smol = { opt-level = 3 }
-gpui = { opt-level = 3 }
-gpui_platform = { opt-level = 3 }
-gpui_macros = { opt-level = 3 }
+resvg = { opt-level = 2 }
+rustybuzz = { opt-level = 2 }
+taffy = { opt-level = 2 }
+ttf-parser = { opt-level = 2 }
+smol = { opt-level = 1 }
+gpui = { opt-level = 1 }
+gpui_platform = { opt-level = 1 }
+gpui_macros = { opt-level = 1 }
+# Balance incremental granularity and LLVM module overhead on the large GUI crate.
+tty59 = { codegen-units = 128 }
+
+# Full debuginfo on demand (`cargo build --profile dev-full`) when stepping
+# through local variables in a debugger.
+[profile.dev-full]
+inherits = "dev"
+debug = "full"
+
 # The render/parse hot path crosses the tty59 ↔ tty59-vt ↔ gpui crate
 # boundaries (and the C archive behind tty59-vt-sys), so cross-crate
-# inlining (thin LTO, like Zed ships) buys real throughput there; single
-# codegen unit for the same reason.
+# inlining (thin LTO, like Zed ships) buys real throughput there. Leaving
+# `codegen-units` at Cargo's default (16) lets LLVM compile every crate's CGUs
+# in parallel while ThinLTO still performs cross-CGU and cross-crate inlining.
 [profile.release]
 lto = "thin"
-codegen-units = 1
 
 # ---- gpui fork ------------------------------------------------------------
 # Our `tty7` branch (cut from the pinned upstream rev) carries:

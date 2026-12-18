@@ -1,0 +1,45 @@
+[package]
+name = "tty59-updater"
+version.workspace = true
+edition.workspace = true
+description = "Standalone self-update helper binary for tty59"
+repository = "https://github.com/nathabonfim59/tty59"
+license = "Apache-2.0"
+publish = false
+
+[[bin]]
+name = "tty59-updater"
+path = "src/main.rs"
+
+[dependencies]
+tty59-core = { path = "../tty59-core" }
+tempfile = "3"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+smol.workspace = true
+# The standalone updater extracts Windows release ZIPs. Reuse the async reader
+# already present in Cargo.lock and enable only the Deflate codec emitted by
+# PowerShell's Compress-Archive.
+async_zip = { version = "0.0.19", default-features = false, features = ["deflate"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    # ConvertStringSecurityDescriptorToSecurityDescriptorW + SECURITY_ATTRIBUTES:
+    # the elevated updater's %ProgramData% staging directory gets an explicit
+    # admin-only DACL (see `create_dir_admin_only`).
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_System_Threading",
+] }
+
+# Embeds `assets/favicon.ico` and the PE version resource into
+# `tty59-updater.exe` so Windows shows the tty59 icon and package verification
+# can check its file version.
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[lints]
+workspace = true

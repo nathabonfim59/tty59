@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Upgraded terminal engine to `libghostty-vt` 1.1.0 (`vt-1.1.0`)**: moved from
+  the pre-1.0 Ghostty `v1.4.0` pin onto the stable `libghostty-vt` 1.x C ABI,
+  regenerated FFI bindings, and updated `tty59-vt` to the 1.x formatter, style
+  flags, cursor style, and viewport scroll APIs.
+
+### Fixed
+
+- **Clicking a path an agent printed from another folder opens it**: a relative
+  path that misses the pane's directory and repository now searches folders
+  above the pane's directory, nested paths inside the directory/repository, and
+  sibling folders beside the repository, remembering the discovered root for
+  the pane (backported from `l0ng-ai/tty7#1361`).
+- **SSH handshake timeouts close abandoned sessions**: a stalled handshake now
+  cuts its transport when the dial gives up, and `russh` re-arms its keepalive
+  timer before authentication so pending handshakes don't spin a core
+  (backported from `l0ng-ai/tty7#1341`).
+- **Antigravity sessions captured at startup**: installs `SessionStart` in the
+  `tty59` hook set and falls back across `conversationId` / `conversation_id` /
+  `session_id` (backported from `l0ng-ai/tty7#1364`).
+- **Windows tray menu bitmap leak**: bumped `tray-icon` to `0.25` to release
+  menu item bitmaps on Windows (backported from `l0ng-ai/tty7`).
+- **Zsh multiline history**: keeps `\`-continued lines inside their original
+  command entry instead of splitting them into separate commands (backported
+  from `l0ng-ai/tty7`).
+
 ## [26.19.0] - 2026-11-23
 
 ### Added

@@ -1,5 +1,3 @@
-#![cfg(unix)]
-
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
